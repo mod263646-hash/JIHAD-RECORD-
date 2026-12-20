@@ -1,0 +1,65 @@
+name: Build JIHAD RECORD APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: কোড নামানো
+        uses: actions/checkout@v4
+
+      - name: Java 17 সেটআপ
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK সেটআপ
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle সেটআপ
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: প্রজেক্ট খুঁজে APK বানানো
+        run: |
+          SETTINGS=$(find . -maxdepth 3 -name "settings.gradle*" -not -path "./.git/*" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle পাওয়া যায়নি, ফাইল ঠিকমতো আপলোড হয়েছে কি না দেখুন"
+            exit 1
+          fi
+          DIR=$(dirname "$SETTINGS")
+          echo "প্রজেক্ট ফোল্ডার: $DIR"
+          cd "$DIR"
+          gradle assembleRelease --no-daemon --stacktrace
+
+      - name: APK সংগ্রহ
+        run: |
+          mkdir -p out
+          APK=$(find . -path "*/build/outputs/apk/release/*.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "APK তৈরি হয়নি"
+            exit 1
+          fi
+          cp "$APK" out/JIHAD-RECORD.apk
+          ls -la out
+
+      - name: APK আপলোড (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: JIHAD-RECORD-APK
+          path: out/JIHAD-RECORD.apk
+
+      - name: Release বানিয়ে APK যোগ করা
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: JIHAD RECORD build ${{ github.run_number }}
+          files: out/JIHAD-RECORD.apk
